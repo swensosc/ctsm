@@ -364,8 +364,10 @@ contains
     type(file_desc_t) :: ncid                 ! netcdf file id
     integer :: dimid                          ! netCDF dimension id
     logical :: cft_dim_exists                 ! dimension exists on dataset
+    logical :: natpft_dim_exists              ! dimension exists on dataset
     integer :: check_numpft                   ! Surface dataset count of numpft, should
                                               ! match maxsoil_patches - actual_numcft
+    integer :: actual_numnatpft               ! natpft value from sfc dataset
     character(len=32) :: subname = 'surfrd_get_num_patches'  ! subroutine name
     !-----------------------------------------------------------------------
 
@@ -398,19 +400,14 @@ contains
     call ncd_inqdlen(ncid, dimid, actual_numpft, 'natpft')
     actual_maxsoil_patches = actual_numpatch + actual_numcft
 
-    ! Read maxsoil_patches
-!!$    call ncd_inqdlen(ncid, dimid, actual_maxsoil_patches, 'lsmpft')
-!!$    actual_numpft = actual_maxsoil_patches - actual_numcft
-!!$
-!!$    call ncd_inqdlen(ncid, dimid, check_numpft, 'natpft')
-
-!!$    if(check_numpft.ne.actual_numpft)then
-!!$       write(iulog,*)'the sum of the cftdim and the natpft dim should match the lsmpft dim in the surface file'
-!!$       write(iulog,*)'natpft: ',check_numpft
-!!$       write(iulog,*)'lsmpft: ',actual_maxsoil_patches
-!!$       write(iulog,*)'cft: ',actual_numcft
-!!$       call endrun(msg=errMsg(sourcefile, __LINE__))
-!!$    end if
+    ! Read numpft
+    call ncd_inqdid(ncid, 'natpft', dimid, natpft_dim_exists)
+    if ( natpft_dim_exists ) then
+       call ncd_inqdlen(ncid, dimid, actual_numnatpft, 'natpft')
+       call ncd_inqdlen(ncid, dimid, check_numpft, 'natpft')
+    else
+       actual_numnatpft = 0
+    end if
     
     if ( masterproc )then
        write(iulog,*) 'Successfully read maxsoil_patches and numcft from the surface data'
