@@ -951,7 +951,7 @@ contains
     use WaterFluxBulkType   , only : waterfluxbulk_type
     use WaterStateBulkType  , only : waterstatebulk_type
     use spmdMod         , only : masterproc
-    use clm_varcon      , only : spval, ispval, grlnd
+    use clm_varcon      , only : denh2o
     use landunit_varcon , only : istsoil
     use ncdio_pio
     use clm_time_manager , only : get_step_size_real
@@ -982,12 +982,11 @@ contains
 
     integer, parameter    :: overbank_method = 1          ! method to treat overbank stream storage; 1 = increase dynamic slope, 2 = increase flow area cross section, 3 = remove instantaneously
     logical               :: active_stream
-    real(r8), parameter   :: Acoef = 0.02939 !mPa·s
-    real(r8), parameter   :: Bcoef = 507.88  !K
-    real(r8), parameter   :: Ccoef = 149.30  !K
-    real(r8), parameter   :: Tavg  = 293.15  !20C + 273.15
-    real(r8), parameter   :: rhow = 1e3 
-    real(r8), parameter   :: reynolds_thresh = 1000
+    real(r8), parameter   :: Acoef = 2.939e-5_r8 !Pa·s
+    real(r8), parameter   :: Bcoef = 507.88_r8  !K
+    real(r8), parameter   :: Ccoef = 149.30_r8  !K
+    real(r8), parameter   :: Tavg  = 293.15_r8  !20C + 273.15
+    real(r8), parameter   :: reynolds_thresh = 2000_r8
     real(r8), parameter   :: stream_conductivity = 1e-3_r8
     real(r8), parameter   :: water_surface_slope = 5e-5_r8
     character(len=*), parameter :: subname = 'HillslopeStreamOutflow'
@@ -1043,32 +1042,25 @@ cross_sectional_area_channel = lun%stream_channel_width(l)*lun%stream_channel_de
                if (hydraulic_radius <= 0._r8) then
                   volumetric_streamflow(l) = 0._r8
                else
-                  ! check reynolds number using bankfull channel properties (static)
-                  bankfull_flow_velocity = (lun%stream_channel_depth(l))**manning_exponent &
-                       * sqrt(lun%stream_channel_slope(l)) &
-                       / manning_roughness
-
-                  ! check reynolds number dynamically
-                  flow_velocity = (hydraulic_radius)**manning_exponent &
-                          * sqrt(lun%stream_channel_slope(l)) &
+                  ! check reynolds number using low relief parameters
+                  flow_velocity = (hydraulic_radius)**2 &
+                          * lun%stream_channel_slope(l) &
                           / manning_roughness
                   
                   ! Vogel-Fulcher-Tammann equation
                   dynamic_viscosity = Acoef * exp((Bcoef/(Tavg-Ccoef)))
-                  kinematic_viscosity = dynamic_viscosity/rhow
+                  kinematic_viscosity = dynamic_viscosity/denh2o
 
-                  ! let length scale equal bankfull depth
-                  !length_scale = lun%stream_channel_depth(l)
-                  !reynolds = bankfull_flow_velocity*length_scale/kinematic_viscosity
-                  ! let length scale equal dynamic depth
+                  ! set length scale equal to dynamic depth
                   length_scale = stream_depth + overbank_depth
                   reynolds = flow_velocity*length_scale/kinematic_viscosity
-                  
-                  if( reynolds < reynolds_thresh) then
-                     ! use exponent = 2 instead of 0.66, and specified water surface slope
+
+                  ! when reynolds number is below threshold, use
+                  ! low relief parameters; otherwise, use standard values
+                  if(reynolds < reynolds_thresh) then
                      flow_velocity = (hydraulic_radius)**2 &
                           * water_surface_slope &
-                          / (manning_roughness)
+                          / manning_roughness
                   else
                      flow_velocity = (hydraulic_radius)**manning_exponent &
                           * sqrt(lun%stream_channel_slope(l)) &
@@ -1127,7 +1119,6 @@ cross_sectional_area_channel = lun%stream_channel_width(l)*lun%stream_channel_de
     use WaterStateBulkType  , only : waterstatebulk_type
     use WaterDiagnosticBulkType  , only : waterdiagnosticbulk_type
     use spmdMod         , only : masterproc
-    use clm_varcon      , only : spval, ispval, grlnd
     use landunit_varcon , only : istsoil
     use clm_time_manager, only : get_step_size_real
     !
