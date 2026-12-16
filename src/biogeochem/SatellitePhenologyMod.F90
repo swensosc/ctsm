@@ -19,7 +19,7 @@ module SatellitePhenologyMod
   use laiStreamMod , only : lai_init, lai_advance, lai_interp
   use pftconMod    , only : pftcon
   use clm_varctl   , only : use_fates
-  use ncdio_pio    , only : ncd_pio_openfile, ncd_inqfdims, check_dim_size, ncd_io
+  use ncdio_pio    , only : ncd_pio_openfile, ncd_inqfdims, ncd_inqdlen, check_dim_size, ncd_io
   use ncdio_pio    , only : ncd_pio_closefile, file_desc_t
 
   !
